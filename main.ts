@@ -26,6 +26,17 @@ cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
 if (existsSync(join(here, 'screenshots'))) cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
 
+// HIVEFRONT hand-in manifest: refuse a partial copy before the dossier is built, so a missing
+// core module fails loudly here instead of shipping a game that cannot boot in the browser.
+const hivefrontRequired = ['game/index.html', 'game/src/main.js', 'game/src/state.js', 'game/src/combat.js', 'game/src/ai.js', 'game/src/render-board.js'];
+const hivefrontMissing = hivefrontRequired.filter((rel) => !existsSync(join(out, rel)));
+if (hivefrontMissing.length > 0) throw new Error(`HIVEFRONT hand-in incomplete, missing required file(s): ${hivefrontMissing.join(', ')}`);
+const hivefrontCount = (dir: string): number => readdirSync(dir, { withFileTypes: true }).reduce((sum, entry) => sum + (entry.isDirectory() ? hivefrontCount(join(dir, entry.name)) : 1), 0);
+const hivefrontGameFiles = hivefrontCount(join(out, 'game'));
+const hivefrontShots = readdirSync(join(out, 'screenshots')).filter((name) => !name.startsWith('.')).length;
+if (hivefrontShots < 1) throw new Error('HIVEFRONT hand-in incomplete, no screenshot was copied');
+console.log(`HIVEFRONT hand-in: ${hivefrontGameFiles} game file(s), ${hivefrontShots} screenshot(s), ${hivefrontRequired.length} required file(s) verified`);
+
 // The scorer's own caps (reference/gate.json): only text_max_bytes shapes the bytes; the others refuse an entry the
 // scorer would refuse (more than 4 screenshots or one over 256 KiB; more than 993 files in game/ or 48 MiB of game
 // files, in all, or a path under game/ over 1000 bytes: game/ counts beside /output's own 1000-entry cap, its
